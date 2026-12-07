@@ -3,13 +3,18 @@ import { Header } from '../Layout';
 import ColorPicker from '../ColorPicker';
 
 const AddLocationForm: React.FC<{
+  title?: string;
+  initialName?: string;
+  initialColor?: string;
+  studentCount?: number;
   onSave: (name: string, color: string) => void;
   onBack: () => void;
   onExitComplete?: () => void;
   isExiting?: boolean;
-}> = ({ onSave, onBack, onExitComplete, isExiting }) => {
-  const [name, setName] = useState('');
-  const [selectedColor, setSelectedColor] = useState('#3B82F6');
+}> = ({ title = 'Add Location', initialName = '', initialColor, studentCount = 0, onSave, onBack, onExitComplete, isExiting }) => {
+  const [name, setName] = useState(initialName);
+  const [selectedColor, setSelectedColor] = useState(initialColor || '#3B82F6');
+  const trimmedName = name.trim();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -23,14 +28,14 @@ const AddLocationForm: React.FC<{
   return (
     <div 
       ref={containerRef}
-      className={`min-h-screen absolute top-0 w-full z-40 bg-blue-50 dark:bg-stone-950 ${isExiting ? 'animate-slide-out-down' : 'animate-slide-in-up'}`}
+      className={`fixed inset-0 z-40 flex flex-col bg-blue-50 dark:bg-stone-950 ${isExiting ? 'animate-slide-out-down' : 'animate-slide-in-up'}`}
     >
-      <Header title="Add Location" onBack={onBack} />
-      <div className="p-4 space-y-6">
+      <Header title={title} onBack={onBack} />
+      <div className="flex-1 overflow-y-auto hide-scrollbar overscroll-contain p-4 space-y-6">
         <div className="space-y-2">
           <label className="text-sm font-bold text-slate-700 dark:text-stone-300">Location Name</label>
           <input 
-            autoFocus
+            autoFocus={!initialName}
             type="text" 
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -43,7 +48,7 @@ const AddLocationForm: React.FC<{
           onColorChange={setSelectedColor} 
         />
 
-        {name && (
+        {trimmedName && (
           <div className="space-y-2">
             <label className="text-sm font-bold text-slate-700 dark:text-stone-300">Preview</label>
             <div 
@@ -58,16 +63,16 @@ const AddLocationForm: React.FC<{
                 style={{ backgroundColor: selectedColor }}
               />
               <div>
-                <h4 className="font-bold text-lg text-slate-800 dark:text-orange-50">{name}</h4>
-                <p className="text-slate-500 dark:text-stone-400 text-sm">0 Students</p>
+                <h4 className="font-bold text-lg text-slate-800 dark:text-orange-50">{trimmedName}</h4>
+                <p className="text-slate-500 dark:text-stone-400 text-sm">{studentCount} {studentCount === 1 ? 'Student' : 'Students'}</p>
               </div>
             </div>
           </div>
         )}
 
         <button 
-          onClick={() => { if(name) onSave(name, selectedColor) }}
-          disabled={!name}
+          onClick={() => { if(trimmedName) onSave(trimmedName, selectedColor) }}
+          disabled={!trimmedName}
           className="w-full bg-blue-800 dark:bg-orange-600 text-white py-4 rounded-xl font-bold shadow-lg hover:bg-blue-900 disabled:opacity-50 mt-8"
         >
           Save

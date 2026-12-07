@@ -44,14 +44,14 @@ const Dashboard: React.FC<{
       />
       <div className="bg-blue-600 dark:bg-orange-800 pb-16 pt-2 px-4 rounded-b-[2.5rem] text-white shadow-lg relative z-10 transition-colors duration-500">
         <div className="flex items-center justify-center gap-4 mb-6">
-          <button onClick={() => onMonthChange(month === 0 ? 11 : month - 1)} className="p-2 rounded-full hover:bg-white/20">
+          <button onClick={() => onMonthChange(month === 0 ? 11 : month - 1)} className="p-2 rounded-full hover:bg-white/20" aria-label="Previous month">
             <ChevronRight className="rotate-180" />
           </button>
           <div className="text-center">
             <h2 className="text-2xl font-bold w-28">{MONTHS[month]}</h2>
             <p className="opacity-80 font-medium">{year}</p>
           </div>
-          <button onClick={() => onMonthChange(month === 11 ? 0 : month + 1)} className="p-2 rounded-full hover:bg-white/20">
+          <button onClick={() => onMonthChange(month === 11 ? 0 : month + 1)} className="p-2 rounded-full hover:bg-white/20" aria-label="Next month">
             <ChevronRight />
           </button>
         </div>
@@ -66,6 +66,11 @@ const Dashboard: React.FC<{
         <div className="flex justify-between items-end px-2 mb-2 h-8">
            <h3 className="font-bold text-slate-800 dark:text-orange-50 text-lg shadow-sm bg-blue-100 dark:bg-stone-800 px-3 py-1 rounded-lg">Locations</h3>
         </div>
+        {stats.locStats.length === 0 && (
+          <Card className="text-center text-slate-500 dark:text-stone-400">
+            No locations yet. Tap + to add one.
+          </Card>
+        )}
         {stats.locStats.map(loc => (
           <Card 
             key={loc.id} 
@@ -85,7 +90,7 @@ const Dashboard: React.FC<{
               )}
               <div>
                 <h4 className="font-bold text-lg text-slate-800 dark:text-orange-50">{loc.name}</h4>
-                <p className="text-slate-500 dark:text-stone-400 text-sm">{loc.studentCount} Students</p>
+                <p className="text-slate-500 dark:text-stone-400 text-sm">{loc.studentCount} {loc.studentCount === 1 ? 'Student' : 'Students'}</p>
               </div>
             </div>
             <div className="flex items-center gap-3">

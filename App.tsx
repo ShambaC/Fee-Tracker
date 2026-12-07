@@ -1,25 +1,17 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './index.css';
 import { App as CapacitorApp } from '@capacitor/app';
 
-import { AppData, Location, Student, Payment, ViewState } from './types';
+import { AppData, Location, Student, Payment, ViewState, FALLBACK_FEE } from './types';
 import { loadData, saveData, loadTheme, saveTheme } from './services/storage';
-import { Header, Card, Fab } from './components/Layout';
 import ConfirmModal from './components/modals/ConfirmModal';
 import Toast from './components/modals/Toast';
 import Dashboard from './components/views/Dashboard';
 import StudentList from './components/views/StudentList';
 import StudentDetail from './components/views/StudentDetail';
-import AddForm from './components/forms/AddForm';
+import StudentForm from './components/forms/StudentForm';
 import AddLocationForm from './components/forms/AddLocationForm';
 import SettingsView from './components/views/SettingsView';
-
-// NOTE: Component-specific constants moved into their respective files
-
-
-
-// NOTE: View components and helpers are moved to individual files under /components
-
 
 // --- Main App Component ---
 
@@ -27,7 +19,9 @@ const App: React.FC = () => {
   const [data, setData] = useState<AppData>({ locations: [], students: [], payments: [] });
   const [theme, setTheme] = useState<'light'|'dark'>('light');
   const [loaded, setLoaded] = useState(false);
-  
+  // False when stored data could not be read: never overwrite it with seed/empty data.
+  const canSave = useRef(false);
+
   // Navigation State
   const [viewState, setViewState] = useState<ViewState>({
     current: 'dashboard',
@@ -55,27 +49,28 @@ const App: React.FC = () => {
   const [currentMonth, setCurrentMonth] = useState(today.getMonth());
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
 
-  useEffect(() => {
-    const backButtonListener = CapacitorApp.addListener('backButton', ({canGoBack}) => {
-      if(!canGoBack){
-        CapacitorApp.exitApp();
-      } else {
-        window.history.back();
-      }
-    });
+  // Students picked by long-press in the location list
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-    return () => {
-      backButtonListener.then(handle => handle.remove());
-    };
-  }, []);
+  const globalFee = data.settings?.defaultFee ?? FALLBACK_FEE;
+
+  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
+    setToast({ isOpen: true, message, type });
+  };
+  const closeToast = useCallback(() => setToast(prev => ({ ...prev, isOpen: false })), []);
+  const closeConfirm = () => setConfirmModal(prev => ({ ...prev, isOpen: false }));
 
   // Load Data on Mount
   useEffect(() => {
     const initApp = async () => {
-      const loadedData = await loadData();
-      const loadedTheme = await loadTheme();
-      setData(loadedData);
-      setTheme(loadedTheme);
+      try {
+        setData(await loadData());
+        canSave.current = true;
+      } catch (e) {
+        console.error('Failed to load data:', e);
+        showToast('Could not read saved data. Changes will not be saved.', 'error');
+      }
+      setTheme(await loadTheme());
       setLoaded(true);
     };
     initApp();
@@ -95,54 +90,21 @@ const App: React.FC = () => {
 
   // Save Data on Change
   useEffect(() => {
-    if (loaded) {
+    if (loaded && canSave.current) {
       saveData(data).catch(console.error);
     }
   }, [data, loaded]);
 
-  // goBack function using useCallback so it can be used in useEffect
   const goBack = useCallback(() => {
     setViewState(prev => {
-      // If already at dashboard, don't do anything
-      if (prev.current === 'dashboard' && prev.history.length === 0) {
-        return prev;
-      }
+      if (prev.history.length === 0) return prev;
       const newHistory = [...prev.history];
-      const lastView = newHistory.pop() || 'dashboard';
-      return {
-        ...prev,
-        current: lastView,
-        history: newHistory
-      };
+      const lastView = newHistory.pop()!;
+      return { ...prev, current: lastView, history: newHistory };
     });
   }, []);
 
-  // Handle browser/OS back button
-  useEffect(() => {
-    // Push initial state when app loads
-    if (loaded && window.history.state === null) {
-      window.history.replaceState({ view: 'dashboard' }, '');
-    }
-  }, [loaded]);
-
-  useEffect(() => {
-    const handlePopState = (event: PopStateEvent) => {
-      // Prevent default browser back behavior by going back in our app navigation
-      if (viewState.current !== 'dashboard') {
-        // Push a new state to prevent actually leaving the page
-        window.history.pushState({ view: viewState.current }, '');
-        goBack();
-      }
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [viewState.current, goBack]);
-
   const navigateTo = (view: ViewState['current'], params: Partial<ViewState> = {}) => {
-    // Push state to browser history for back button support
-    window.history.pushState({ view }, '');
-    
     setViewState(prev => ({
       ...prev,
       current: view,
@@ -150,6 +112,26 @@ const App: React.FC = () => {
       ...params
     }));
   };
+
+  // Android hardware back: close modal, else go back a screen, else exit from the home screen.
+  // The listener is registered once, so it reads the latest state through this ref.
+  const backHandler = useRef(() => {});
+  backHandler.current = () => {
+    if (confirmModal.isOpen) closeConfirm();
+    else if (selectedIds.length > 0) setSelectedIds([]);
+    else if (viewState.history.length > 0) goBack();
+    else CapacitorApp.exitApp();
+  };
+
+  // Leaving a screen ends selection mode
+  useEffect(() => setSelectedIds([]), [viewState.current]);
+
+  useEffect(() => {
+    const listener = CapacitorApp.addListener('backButton', () => backHandler.current());
+    return () => {
+      listener.then(handle => handle.remove());
+    };
+  }, []);
 
   // Actions
   const handlePayment = (amount: number) => {
@@ -171,18 +153,28 @@ const App: React.FC = () => {
   };
 
   const handleUndoPayment = (paymentId: string) => {
-    setData(prev => ({
-      ...prev,
-      payments: prev.payments.filter(p => p.id !== paymentId)
-    }));
+    setConfirmModal({
+      isOpen: true,
+      title: 'Undo Payment',
+      message: 'Remove this payment record? The student will show as unpaid for this month.',
+      confirmText: 'Undo',
+      variant: 'warning',
+      onConfirm: () => {
+        setData(prev => ({
+          ...prev,
+          payments: prev.payments.filter(p => p.id !== paymentId)
+        }));
+        closeConfirm();
+      }
+    });
   };
 
   const handleUpdateStudentFee = (newFee: number) => {
     if (!viewState.selectedStudentId) return;
     setData(prev => ({
       ...prev,
-      students: prev.students.map(s => 
-        s.id === viewState.selectedStudentId 
+      students: prev.students.map(s =>
+        s.id === viewState.selectedStudentId
           ? { ...s, defaultFee: newFee }
           : s
       )
@@ -198,13 +190,19 @@ const App: React.FC = () => {
     goBack();
   };
 
-  const handleAddStudent = (name: string, feeStr?: string) => {
-    if (!viewState.selectedLocationId) return;
-    const fee = feeStr ? parseFloat(feeStr) : 150;
+  const handleEditLocation = (name: string, color: string) => {
+    setData(prev => ({
+      ...prev,
+      locations: prev.locations.map(l => l.id === viewState.selectedLocationId ? { ...l, name, color } : l)
+    }));
+    goBack();
+  };
+
+  const handleAddStudent = (name: string, fee: number, locationId: string) => {
     const newStudent: Student = {
       id: crypto.randomUUID(),
       name,
-      locationId: viewState.selectedLocationId,
+      locationId,
       joinedDate: new Date().toISOString(),
       isActive: true,
       defaultFee: fee
@@ -213,6 +211,19 @@ const App: React.FC = () => {
       ...prev,
       students: [...prev.students, newStudent]
     }));
+    goBack();
+  };
+
+  // Also handles transfer: payments key on studentId, so history moves with the student.
+  const handleEditStudent = (name: string, fee: number, locationId: string) => {
+    setData(prev => ({
+      ...prev,
+      students: prev.students.map(s =>
+        s.id === viewState.selectedStudentId ? { ...s, name, defaultFee: fee, locationId } : s
+      )
+    }));
+    // Going back from the student lands on their (new) location's list.
+    setViewState(prev => ({ ...prev, selectedLocationId: locationId }));
     goBack();
   };
 
@@ -236,7 +247,7 @@ const App: React.FC = () => {
             payments: prev.payments.filter(p => !studentIds.includes(p.studentId))
           };
         });
-        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+        closeConfirm();
         goBack();
       }
     });
@@ -253,31 +264,66 @@ const App: React.FC = () => {
       onConfirm: () => {
         setData(prev => ({
           ...prev,
-          students: prev.students.map(s => 
-            s.id === viewState.selectedStudentId 
+          students: prev.students.map(s =>
+            s.id === viewState.selectedStudentId
               ? { ...s, isActive: false }
               : s
           )
         }));
-        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+        closeConfirm();
         goBack();
       }
     });
   };
 
-  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
-    setToast({ isOpen: true, message, type });
+  const handleRemoveSelected = () => {
+    const ids = selectedIds;
+    setConfirmModal({
+      isOpen: true,
+      title: `Remove ${ids.length} ${ids.length === 1 ? 'Student' : 'Students'}`,
+      message: "They will be marked as inactive and won't appear in future months, but their payment history will be preserved.",
+      confirmText: 'Remove',
+      variant: 'warning',
+      onConfirm: () => {
+        setData(prev => ({
+          ...prev,
+          students: prev.students.map(s => ids.includes(s.id) ? { ...s, isActive: false } : s)
+        }));
+        setSelectedIds([]);
+        closeConfirm();
+      }
+    });
   };
 
   const handleImport = (newData: AppData) => {
-    setData(newData);
+    setConfirmModal({
+      isOpen: true,
+      title: 'Restore Backup',
+      message: `Replace all current data with this backup (${newData.locations.length} locations, ${newData.students.length} students, ${newData.payments.length} payments)?`,
+      confirmText: 'Restore',
+      variant: 'danger',
+      onConfirm: () => {
+        // Backups from v1.6.x have no settings: keep the current ones.
+        setData(prev => ({ ...newData, settings: newData.settings ?? prev.settings }));
+        canSave.current = true;
+        closeConfirm();
+        showToast('Data imported successfully!', 'success');
+        goBack();
+      }
+    });
+  };
+
+  const handleDefaultFeeChange = (fee: number) => {
+    setData(prev => ({ ...prev, settings: { ...prev.settings, defaultFee: fee } }));
   };
 
   // derived state helpers
   const selectedLocation = data.locations.find(l => l.id === viewState.selectedLocationId);
-  const locationStudents = data.students.filter(s => s.locationId === viewState.selectedLocationId && s.isActive);
+  const locationStudents = data.students
+    .filter(s => s.locationId === viewState.selectedLocationId && s.isActive)
+    .sort((a, b) => a.name.localeCompare(b.name));
   const selectedStudent = data.students.find(s => s.id === viewState.selectedStudentId);
-  const selectedStudentPayment = viewState.selectedStudentId 
+  const selectedStudentPayment = viewState.selectedStudentId
     ? data.payments.find(p => p.studentId === viewState.selectedStudentId && p.month === currentMonth && p.year === currentYear)
     : undefined;
 
@@ -286,7 +332,7 @@ const App: React.FC = () => {
   return (
     <div className="max-w-md mx-auto relative overflow-hidden bg-blue-50 dark:bg-stone-950 shadow-2xl min-h-screen transition-colors duration-500 bg-linear-to-br from-blue-50 to-indigo-100 dark:from-stone-950 dark:to-orange-950">
       {viewState.current === 'dashboard' && (
-        <Dashboard 
+        <Dashboard
           key="dashboard"
           data={data}
           month={currentMonth}
@@ -304,7 +350,7 @@ const App: React.FC = () => {
       )}
 
       {viewState.current === 'location_list' && selectedLocation && (
-        <StudentList 
+        <StudentList
           key="student_list"
           location={selectedLocation}
           students={locationStudents}
@@ -313,16 +359,21 @@ const App: React.FC = () => {
           year={currentYear}
           onBack={goBack}
           onSelectStudent={(id) => navigateTo('student_detail', { selectedStudentId: id })}
+          selectedIds={selectedIds}
+          onSelectionChange={setSelectedIds}
+          onRemoveSelected={handleRemoveSelected}
           onAddStudent={() => navigateTo('add_student')}
+          onEditLocation={() => navigateTo('edit_location')}
           onDeleteLocation={handleDeleteLocation}
         />
       )}
 
       {viewState.current === 'student_detail' && selectedStudent && (
-        <StudentDetail 
+        <StudentDetail
           key="student_detail"
           student={selectedStudent}
           locationName={data.locations.find(l => l.id === selectedStudent.locationId)?.name || ''}
+          globalFee={globalFee}
           currentPayment={selectedStudentPayment}
           allPayments={data.payments}
           month={currentMonth}
@@ -331,35 +382,62 @@ const App: React.FC = () => {
           onPayment={handlePayment}
           onUndo={handleUndoPayment}
           onUpdateDefaultFee={handleUpdateStudentFee}
+          onEditStudent={() => navigateTo('edit_student')}
           onDeleteStudent={handleDeleteStudent}
         />
       )}
 
       {viewState.current === 'add_location' && (
-        <AddLocationForm 
+        <AddLocationForm
            key="add_location"
-           onSave={(name, color) => handleAddLocation(name, color)}
+           onSave={handleAddLocation}
            onBack={goBack}
         />
       )}
 
-      {viewState.current === 'add_student' && (
-        <AddForm 
+      {viewState.current === 'edit_location' && selectedLocation && (
+        <AddLocationForm
+           key="edit_location"
+           title="Edit Location"
+           initialName={selectedLocation.name}
+           initialColor={selectedLocation.color}
+           studentCount={locationStudents.length}
+           onSave={handleEditLocation}
+           onBack={goBack}
+        />
+      )}
+
+      {viewState.current === 'add_student' && viewState.selectedLocationId && (
+        <StudentForm
            key="add_student"
            title="Add Student"
-           field1Label="Student Name"
-           field2Label="Default Fee (₹)"
-           field2Default="150"
-           field2Type="number"
-           onSave={(name, fee) => handleAddStudent(name, fee)}
+           locations={data.locations}
+           initialFee={globalFee}
+           initialLocationId={viewState.selectedLocationId}
+           onSave={handleAddStudent}
+           onBack={goBack}
+        />
+      )}
+
+      {viewState.current === 'edit_student' && selectedStudent && (
+        <StudentForm
+           key="edit_student"
+           title="Edit Student"
+           locations={data.locations}
+           initialName={selectedStudent.name}
+           initialFee={selectedStudent.defaultFee ?? globalFee}
+           initialLocationId={selectedStudent.locationId}
+           onSave={handleEditStudent}
            onBack={goBack}
         />
       )}
 
       {viewState.current === 'settings' && (
-        <SettingsView 
+        <SettingsView
           key="settings"
           data={data}
+          defaultFee={globalFee}
+          onDefaultFeeChange={handleDefaultFeeChange}
           onImport={handleImport}
           onBack={goBack}
           theme={theme}
@@ -375,7 +453,7 @@ const App: React.FC = () => {
         message={confirmModal.message}
         confirmText={confirmModal.confirmText}
         onConfirm={confirmModal.onConfirm}
-        onCancel={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
+        onCancel={closeConfirm}
         variant={confirmModal.variant}
       />
 
@@ -383,7 +461,7 @@ const App: React.FC = () => {
         isOpen={toast.isOpen}
         message={toast.message}
         type={toast.type}
-        onClose={() => setToast(prev => ({ ...prev, isOpen: false }))}
+        onClose={closeToast}
       />
     </div>
   );

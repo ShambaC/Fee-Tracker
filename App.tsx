@@ -49,6 +49,9 @@ const App: React.FC = () => {
   const [currentMonth, setCurrentMonth] = useState(today.getMonth());
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
 
+  // Students picked by long-press in the location list
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
   const globalFee = data.settings?.defaultFee ?? FALLBACK_FEE;
 
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
@@ -115,9 +118,13 @@ const App: React.FC = () => {
   const backHandler = useRef(() => {});
   backHandler.current = () => {
     if (confirmModal.isOpen) closeConfirm();
+    else if (selectedIds.length > 0) setSelectedIds([]);
     else if (viewState.history.length > 0) goBack();
     else CapacitorApp.exitApp();
   };
+
+  // Leaving a screen ends selection mode
+  useEffect(() => setSelectedIds([]), [viewState.current]);
 
   useEffect(() => {
     const listener = CapacitorApp.addListener('backButton', () => backHandler.current());
@@ -269,6 +276,25 @@ const App: React.FC = () => {
     });
   };
 
+  const handleRemoveSelected = () => {
+    const ids = selectedIds;
+    setConfirmModal({
+      isOpen: true,
+      title: `Remove ${ids.length} ${ids.length === 1 ? 'Student' : 'Students'}`,
+      message: "They will be marked as inactive and won't appear in future months, but their payment history will be preserved.",
+      confirmText: 'Remove',
+      variant: 'warning',
+      onConfirm: () => {
+        setData(prev => ({
+          ...prev,
+          students: prev.students.map(s => ids.includes(s.id) ? { ...s, isActive: false } : s)
+        }));
+        setSelectedIds([]);
+        closeConfirm();
+      }
+    });
+  };
+
   const handleImport = (newData: AppData) => {
     setConfirmModal({
       isOpen: true,
@@ -333,6 +359,9 @@ const App: React.FC = () => {
           year={currentYear}
           onBack={goBack}
           onSelectStudent={(id) => navigateTo('student_detail', { selectedStudentId: id })}
+          selectedIds={selectedIds}
+          onSelectionChange={setSelectedIds}
+          onRemoveSelected={handleRemoveSelected}
           onAddStudent={() => navigateTo('add_student')}
           onEditLocation={() => navigateTo('edit_location')}
           onDeleteLocation={handleDeleteLocation}

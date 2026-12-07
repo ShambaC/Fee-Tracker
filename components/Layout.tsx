@@ -52,16 +52,16 @@ export const Header: React.FC<HeaderProps> = ({
   );
 };
 
-export const Card: React.FC<{ children: React.ReactNode; className?: string; onClick?: () => void; style?: React.CSSProperties }> = ({ 
+export const Card: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ 
   children, 
   className = '', 
   onClick,
-  style
+  ...rest
 }) => {
   return (
     <div 
       onClick={onClick}
-      style={style}
+      {...rest}
       className={`bg-white dark:bg-stone-900 rounded-2xl shadow-sm border border-blue-100 dark:border-orange-900/30 p-5 ${onClick ? 'cursor-pointer active:scale-[0.99] transition-transform' : ''} ${className}`}
     >
       {children}

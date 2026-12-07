@@ -28,10 +28,10 @@ const AddLocationForm: React.FC<{
   return (
     <div 
       ref={containerRef}
-      className={`min-h-screen absolute top-0 w-full z-40 bg-blue-50 dark:bg-stone-950 ${isExiting ? 'animate-slide-out-down' : 'animate-slide-in-up'}`}
+      className={`fixed inset-0 z-40 flex flex-col bg-blue-50 dark:bg-stone-950 ${isExiting ? 'animate-slide-out-down' : 'animate-slide-in-up'}`}
     >
       <Header title={title} onBack={onBack} />
-      <div className="p-4 space-y-6">
+      <div className="flex-1 overflow-y-auto hide-scrollbar overscroll-contain p-4 space-y-6">
         <div className="space-y-2">
           <label className="text-sm font-bold text-slate-700 dark:text-stone-300">Location Name</label>
           <input 

@@ -25,10 +25,10 @@ const StudentForm: React.FC<{
   const isValid = trimmedName !== '' && feeValid;
 
   return (
-    <div className="min-h-screen absolute top-0 w-full z-40 bg-blue-50 dark:bg-stone-950 animate-slide-in-up">
+    <div className="fixed inset-0 z-40 flex flex-col bg-blue-50 dark:bg-stone-950 animate-slide-in-up">
       <Header title={title} onBack={onBack} />
       <form
-        className="p-4 space-y-6"
+        className="flex-1 overflow-y-auto hide-scrollbar overscroll-contain p-4 space-y-6"
         onSubmit={(e) => { e.preventDefault(); if (isValid) onSave(trimmedName, feeValue, locationId); }}
       >
         <div className="space-y-2">
@@ -49,6 +49,7 @@ const StudentForm: React.FC<{
             type="number"
             inputMode="decimal"
             min="0"
+            step="any"
             value={fee}
             onChange={(e) => setFee(e.target.value)}
             className={inputClass}

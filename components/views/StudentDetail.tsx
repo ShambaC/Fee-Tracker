@@ -186,7 +186,7 @@ const StudentDetail: React.FC<{
             className="bg-white dark:bg-stone-800 rounded-3xl p-8 text-center m-8 max-w-sm shadow-2xl cursor-default animate-scale-in"
           >
             <div className="w-24 h-24 bg-emerald-100 dark:bg-emerald-900 rounded-full flex items-center justify-center mx-auto mb-6 animate-success-bounce">
-              <Check size={48} className="text-emerald-600 dark:text-emerald-400" strokeWidth={4} />
+              <Check size={48} className="text-emerald-600 dark:text-emerald-400 animate-check-draw" strokeWidth={4} />
             </div>
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Payment Received!</h2>
             <p className="text-slate-600 dark:text-stone-300">

@@ -29,6 +29,7 @@ const StudentList: React.FC<{
   const containerRef = useRef<HTMLDivElement>(null);
   const pressTimer = useRef<number | undefined>(undefined);
   const longPressed = useRef(false);
+  const pressStart = useRef({ x: 0, y: 0 });
   const selecting = selectedIds.length > 0;
 
   const toggle = (id: string) =>
@@ -36,15 +37,19 @@ const StudentList: React.FC<{
   const cancelPress = () => window.clearTimeout(pressTimer.current);
 
   // Tap and hold (500ms) selects; while selecting, a tap toggles instead of opening the student.
-  // Scrolling fires pointercancel, so a scroll never turns into a selection.
+  // Moving the finger (or scrolling, which fires pointercancel) never turns into a selection.
   const pressHandlers = (id: string) => ({
-    onPointerDown: () => {
+    onPointerDown: (e: React.PointerEvent) => {
       longPressed.current = false;
+      pressStart.current = { x: e.clientX, y: e.clientY };
       cancelPress();
       pressTimer.current = window.setTimeout(() => {
         longPressed.current = true;
         if (!selectedIds.includes(id)) onSelectionChange([...selectedIds, id]);
       }, 500);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (Math.hypot(e.clientX - pressStart.current.x, e.clientY - pressStart.current.y) > 10) cancelPress();
     },
     onPointerUp: cancelPress,
     onPointerLeave: cancelPress,

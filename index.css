@@ -119,39 +119,69 @@
   animation: slide-down 0.25s ease-out forwards;
 }
 
-/* Success bounce animation */
+/* Success pop: starts after the popup card has scaled in, so it is not hidden by it */
 @keyframes success-bounce {
-  0%, 100% {
-    transform: scale(1) rotate(0deg);
-  }
-  25% {
-    transform: scale(1.1) rotate(5deg);
+  0% {
+    opacity: 0;
+    transform: scale(0) rotate(-30deg);
   }
   50% {
-    transform: scale(1) rotate(-5deg);
+    opacity: 1;
+    transform: scale(1.25) rotate(8deg);
   }
-  75% {
-    transform: scale(1.05) rotate(2deg);
+  70% {
+    transform: scale(0.92) rotate(-4deg);
+  }
+  85% {
+    transform: scale(1.06) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
   }
 }
 
 .animate-success-bounce {
-  animation: success-bounce 0.5s ease-out;
+  animation: success-bounce 0.7s ease-out 0.15s both;
 }
 
-/* Reduce motion for users who prefer it */
+/* Tick draws itself once the circle has popped (lucide Check path is ~23 units long) */
+@keyframes check-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-check-draw path,
+.animate-check-draw polyline {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: check-draw 0.35s ease-out 0.5s forwards;
+}
+
+/* Reduce motion for users who prefer it (e.g. Android "Remove animations"):
+   no movement, but popups still fade in so feedback stays visible */
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in,
-  .animate-scale-in,
   .animate-slide-in-right,
   .animate-slide-out-right,
   .animate-slide-in-up,
-  .animate-slide-out-down,
-  .animate-slide-down,
-  .animate-success-bounce {
+  .animate-slide-out-down {
     animation: none;
     transform: none;
     opacity: 1;
+  }
+
+  .animate-scale-in,
+  .animate-slide-down,
+  .animate-success-bounce {
+    animation: fade-in 0.3s ease-out both;
+    transform: none;
+  }
+
+  .animate-check-draw path,
+  .animate-check-draw polyline {
+    animation: none;
+    stroke-dashoffset: 0;
   }
 }
 

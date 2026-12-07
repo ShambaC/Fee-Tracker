@@ -1,11 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Moon, Sun, FileDown, FileUp, Download, Upload, Smartphone } from 'lucide-react';
+import { Moon, Sun, FileDown, FileUp, Download, Upload, IndianRupee } from 'lucide-react';
 import { AppData } from '../../types';
 import { Header, Card } from '../Layout';
 import { exportToFile, importFromFile } from '../../services/storage';
 
 const SettingsView: React.FC<{
   data: AppData;
+  defaultFee: number;
+  onDefaultFeeChange: (fee: number) => void;
   onImport: (d: AppData) => void;
   onBack: () => void;
   theme: 'light' | 'dark';
@@ -13,8 +15,11 @@ const SettingsView: React.FC<{
   onShowToast: (message: string, type?: 'success' | 'error' | 'info') => void;
   onExitComplete?: () => void;
   isExiting?: boolean;
-}> = ({ data, onImport, onBack, theme, onToggleTheme, onShowToast, onExitComplete, isExiting }) => {
+}> = ({ data, defaultFee, onDefaultFeeChange, onImport, onBack, theme, onToggleTheme, onShowToast, onExitComplete, isExiting }) => {
   const [error, setError] = useState('');
+  const [feeInput, setFeeInput] = useState(String(defaultFee));
+  const feeValue = Number(feeInput);
+  const feeValid = feeInput.trim() !== '' && Number.isFinite(feeValue) && feeValue > 0;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -45,9 +50,8 @@ const SettingsView: React.FC<{
 
     const parsed = await importFromFile(file);
     if (parsed) {
+      setError('');
       onImport(parsed);
-      onShowToast('Data imported successfully!', 'success');
-      onBack();
     } else {
       setError('Invalid backup file format.');
     }
@@ -71,10 +75,35 @@ const SettingsView: React.FC<{
              </div>
              <button 
                onClick={onToggleTheme}
+               role="switch"
+               aria-checked={theme === 'dark'}
+               aria-label="Dark Mode"
                className={`w-14 h-8 rounded-full p-1 transition-colors ${theme === 'dark' ? 'bg-orange-600' : 'bg-blue-200'}`}
              >
                <div className={`w-6 h-6 bg-white rounded-full shadow-md transform transition-transform ${theme === 'dark' ? 'translate-x-6' : ''}`} />
              </button>
+          </Card>
+
+          <Card className="space-y-4">
+            <div className="flex items-center gap-3 text-slate-800 dark:text-white mb-2">
+              <IndianRupee className="text-slate-600 dark:text-stone-400" />
+              <label htmlFor="default-fee-input" className="font-bold">Default Fee (₹)</label>
+            </div>
+            <p className="text-sm text-slate-600 dark:text-stone-300">Pre-filled for new students. Existing students keep their own fee.</p>
+            <input
+              id="default-fee-input"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              value={feeInput}
+              onChange={(e) => {
+                setFeeInput(e.target.value);
+                const v = Number(e.target.value);
+                if (e.target.value.trim() !== '' && Number.isFinite(v) && v > 0) onDefaultFeeChange(v);
+              }}
+              className="w-full bg-white dark:bg-stone-900 p-3 rounded-lg border border-blue-200 dark:border-stone-700 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-orange-500 text-lg dark:text-white"
+            />
+            {!feeValid && <p className="text-red-500 text-sm font-bold">Enter a fee greater than 0.</p>}
           </Card>
 
           <Card className="space-y-4">
@@ -117,7 +146,7 @@ const SettingsView: React.FC<{
           </Card>
 
           <div className="text-center text-xs text-slate-400 dark:text-stone-600 pt-8">
-            <p>Yoga Fee Tracker v1.6.1</p>
+            <p>Yoga Fee Tracker v1.7.0</p>
             <p>Made with ❤️ by ShambaC</p>
           </div>
         </div>

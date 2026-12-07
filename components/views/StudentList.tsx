@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Search, Check, Trash2 } from 'lucide-react';
+import { Search, Check, Trash2, Pencil } from 'lucide-react';
 import { Location, Student, Payment } from '../../types';
 import { Header, Card, Fab } from '../Layout';
 
@@ -17,10 +17,11 @@ const StudentList: React.FC<{
   onBack: () => void;
   onSelectStudent: (id: string) => void;
   onAddStudent: () => void;
+  onEditLocation: () => void;
   onDeleteLocation: () => void;
   onExitComplete?: () => void;
   isExiting?: boolean;
-}> = ({ location, students, payments, month, year, onBack, onSelectStudent, onAddStudent, onDeleteLocation, onExitComplete, isExiting }) => {
+}> = ({ location, students, payments, month, year, onBack, onSelectStudent, onAddStudent, onEditLocation, onDeleteLocation, onExitComplete, isExiting }) => {
   const [search, setSearch] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -43,23 +44,33 @@ const StudentList: React.FC<{
   return (
     <div 
       ref={containerRef}
-      className={`min-h-screen bg-blue-50 dark:bg-stone-950 absolute top-0 w-full z-10 ${isExiting ? 'animate-slide-out-right' : 'animate-slide-in-right'}`}
+      className={`fixed inset-0 bg-blue-50 dark:bg-stone-950 z-10 flex flex-col ${isExiting ? 'animate-slide-out-right' : 'animate-slide-in-right'}`}
     >
       <Header 
         title={location.name} 
         subtitle={`${MONTHS[month]} ${year}`}
         onBack={onBack}
         rightAction={
-          <button 
-            onClick={onDeleteLocation} 
-            className="p-2 -mr-2 text-white/80 hover:text-red-200 active:scale-95 transition-all"
-            aria-label="Delete Location"
-          >
-            <Trash2 size={20} />
-          </button>
+          <>
+            <button 
+              onClick={onEditLocation} 
+              className="p-2 text-white/80 hover:text-white active:scale-95 transition-all"
+              aria-label="Edit Location"
+            >
+              <Pencil size={20} />
+            </button>
+            <button 
+              onClick={onDeleteLocation} 
+              className="p-2 -mr-2 text-white/80 hover:text-red-200 active:scale-95 transition-all"
+              aria-label="Delete Location"
+            >
+              <Trash2 size={20} />
+            </button>
+          </>
         }
       />
 
+      <div className="flex-1 overflow-y-auto hide-scrollbar overscroll-contain">
       <div className="p-4 space-y-4 pb-24">
         <div className="relative">
           <Search className="absolute left-3 top-3.5 text-slate-400 dark:text-stone-500" size={20} />
@@ -72,18 +83,18 @@ const StudentList: React.FC<{
           />
         </div>
 
-        <div className="space-y-3 overflow-y-scroll hide-scrollbar max-h-[60vh]">
+        <div className="space-y-3">
           {filteredStudents.length === 0 ? (
             <div className="text-center py-10 text-slate-400 dark:text-stone-500">
-              <p>No students found.</p>
+              <p>{students.length === 0 ? 'No students yet. Tap + to add one.' : 'No students found.'}</p>
             </div>
           ) : filteredStudents.map(student => {
             const payment = getPaymentStatus(student.id);
             return (
               <Card key={student.id} onClick={() => onSelectStudent(student.id)} className="flex items-center justify-between py-4">
                 <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-white ${payment ? 'bg-emerald-500' : 'bg-blue-200 text-blue-800 dark:bg-orange-800 dark:text-orange-100'}`}>
-                    {student.name.charAt(0)}
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${payment ? 'bg-emerald-500 text-white' : 'bg-blue-200 text-blue-800 dark:bg-orange-800 dark:text-orange-100'}`}>
+                    {student.name.charAt(0).toUpperCase()}
                   </div>
                   <div>
                     <h4 className="font-bold text-slate-800 dark:text-orange-50">{student.name}</h4>
@@ -103,6 +114,7 @@ const StudentList: React.FC<{
             );
           })}
         </div>
+      </div>
       </div>
       <Fab onClick={onAddStudent} label="Add Student" />
     </div>

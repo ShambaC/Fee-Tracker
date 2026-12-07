@@ -40,6 +40,7 @@ export const Header: React.FC<HeaderProps> = ({
           {onSettings && (
             <button 
               onClick={onSettings}
+              aria-label="Settings"
               className="p-2 -mr-2 rounded-full hover:bg-white/10 active:scale-95 transition-all"
             >
               <Settings size={24} />
@@ -51,14 +52,16 @@ export const Header: React.FC<HeaderProps> = ({
   );
 };
 
-export const Card: React.FC<{ children: React.ReactNode; className?: string; onClick?: () => void }> = ({ 
+export const Card: React.FC<{ children: React.ReactNode; className?: string; onClick?: () => void; style?: React.CSSProperties }> = ({ 
   children, 
   className = '', 
-  onClick 
+  onClick,
+  style
 }) => {
   return (
     <div 
       onClick={onClick}
+      style={style}
       className={`bg-white dark:bg-stone-900 rounded-2xl shadow-sm border border-blue-100 dark:border-orange-900/30 p-5 ${onClick ? 'cursor-pointer active:scale-[0.99] transition-transform' : ''} ${className}`}
     >
       {children}

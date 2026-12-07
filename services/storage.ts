@@ -114,15 +114,16 @@ const migrateFromIndexedDB = async (): Promise<AppData | null> => {
 
 // --- Public API ---
 
-// Load data from Capacitor Preferences
+// Load data from Capacitor Preferences.
+// Throws if stored data exists but cannot be read, so the caller never saves seed data over it.
 export const loadData = async (): Promise<AppData> => {
-  try {
-    const { value } = await Preferences.get({ key: DATA_KEY });
-    
-    if (value) {
-      return JSON.parse(value) as AppData;
-    }
+  const { value } = await Preferences.get({ key: DATA_KEY });
 
+  if (value) {
+    return JSON.parse(value) as AppData;
+  }
+
+  try {
     // Try to migrate from IndexedDB (previous implementation)
     const indexedDBData = await migrateFromIndexedDB();
     if (indexedDBData) {
@@ -134,13 +135,12 @@ export const loadData = async (): Promise<AppData> => {
     if (localStorageData) {
       return localStorageData;
     }
-
-    // Return seed data for new users
-    return SEED_DATA;
   } catch (e) {
-    console.error('Failed to load data:', e);
-    return SEED_DATA;
+    console.error('Migration failed:', e);
   }
+
+  // Return seed data for new users
+  return SEED_DATA;
 };
 
 // Save data to Capacitor Preferences

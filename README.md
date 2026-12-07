@@ -11,7 +11,7 @@
 
 <!-- Badges (for-the-badge style) -->
 <p align="left">
-	<img alt="version" src="https://img.shields.io/badge/version-1.6-blue?style=for-the-badge" />
+	<img alt="version" src="https://img.shields.io/badge/version-1.7-blue?style=for-the-badge" />
 	<img alt="last commit" src="https://img.shields.io/github/last-commit/ShambaC/Fee-Tracker?style=for-the-badge" />
 	<img alt="vscode compatible" src="https://img.shields.io/badge/vite-6.2.0-646CFF?style=for-the-badge&logo=vite&logoColor=white" />
 	<img alt="React" src="https://img.shields.io/badge/React-19.2.1-61DAFB?style=for-the-badge&logo=react&logoColor=white" />
@@ -44,6 +44,8 @@ Yoga Fee Tracker is a small, focused app for tracking monthly fees received from
 ## Features ✅
 
 - Track students, locations, and payments (monthly fees)
+- Edit locations and students; move a student to another location (payment history moves with them)
+- Global default fee (Settings) pre-filled for new students
 - Simple export / import JSON backups
 - Local-first preferences & filesystem backups via Capacitor
 - Minimal UI that gets the job done (vibecoded — not a UI-first project)
